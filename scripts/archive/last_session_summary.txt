@@ -1,0 +1,54 @@
+Last Session Summary — 2026-02-09
+================================================================================
+
+1. PROJECT SETUP
+   - Created CLAUDE.md with project documentation for Claude Code
+   - Committed all project files (scripts, mechanisms, .gitignore)
+   - Removed results/ from git tracking and added to .gitignore
+   - Squashed commits to remove results from git history (70k+ file bloat)
+   - Pushed to remote: https://github.com/sshah55/methane_air_combustion.git
+
+2. HOMO_ODE_VERSION5 — ADAPTIVE OUTPUT STEPPING
+   - Duplicated Homo_ODE_version4.py to version5.py
+   - Identified why v4 is slow: 70,000 fixed output steps (dt=1e-8 over
+     t_end=7e-4), each triggering Cantera state update + SolutionArray append
+   - Implemented adaptive output interval in reaction_progress:
+       * dt_out scales based on dT and dY_max per step
+       * Targets: 2K temperature change, 1e-3 mass fraction change per step
+       * Safety factor 0.9, growth clamped to [0.2x, 5.0x]
+       * dt_out bounded by [self.dt, self.dt_max]
+   - Added dt_max parameter to __init__ (default: dt * 100 = 1e-6)
+   - Increased VODE nsteps from 500 to 5000 (needed for larger output intervals)
+   - Initial run with dt_max=1e-4 failed (6 steps, VODE "Excess work" warning)
+   - Fixed by reducing dt_max to dt*100
+
+3. VERIFICATION
+   - Created run_verification.py — runs v5 on a single condition
+   - 1600K, 1atm, phi=1.0: 1,050 steps in 354s (vs 70,001 in v4)
+   - 1600K, 1atm, phi=1.3:   730 steps in 369s
+   - Error comparison (v5 interpolated onto v4 time grid):
+       * Temperature: max 0.015K error (0.0006%)
+       * All species absolute errors < 6e-08 kmol/m^3
+       * Large relative errors only where reference values are near zero
+   - Plotted phi=1.3 result — steady state NOT reached at t_end=7e-4
+     (mid-ignition, all curves still actively changing)
+
+4. STEADY STATE DETECTION & AUTO-EXTENSION
+   - Added check_steady_state static method (dT/dt gradient over sliding window)
+   - Added track_steady_state parameter to reaction_progress
+     * Returns (states, True/False) when enabled
+     * Backward compatible — returns states only when disabled
+   - Added run_to_steady_state method:
+     * Runs to t_end with SS detection
+     * Auto-extends by 1.5x if not reached
+     * Prompts user before further extensions
+
+5. FILES CREATED/MODIFIED
+   - CLAUDE.md (project docs)
+   - .gitignore (results/, __pycache__/)
+   - scripts/helpers/Homo_ODE_version5.py (adaptive stepping + SS detection)
+   - scripts/run_verification.py (single-condition v5 test)
+   - scripts/compare_v4_v5.py (error comparison between v4 and v5 data)
+   - scripts/plot_verification.py (plot v5 results)
+   - scripts/run_ss_comparison.py (wall-clock comparison, not completed)
+   - version5_changes.txt (detailed changelog for v5)

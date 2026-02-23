@@ -8,16 +8,27 @@ Methane-air combustion research project using **Cantera** for chemical kinetics 
 
 ## Running Simulations
 
+### Unified sweep (`run_sweep.py`)
+
 ```bash
-# Main entry point - runs parameter sweep across T, P, and equivalence ratio
-python scripts/main.py
+python scripts/run_sweep.py --mode v6_nonadaptive   # solve_ivp BDF, full chemistry
+python scripts/run_sweep.py --mode v4_adaptive       # VODE, adaptive species switching
+python scripts/run_sweep.py --mode ct_native         # Cantera IdealGasConstPressureReactor
+python scripts/run_sweep.py --mode all               # run all three sequentially
 ```
 
-`main.py` has two modes (toggle by commenting/uncommenting):
-- `run_homo_ode()` — Custom ODE solver with adaptive species switching (active by default)
-- `run_cantera_sim()` — Cantera's native `IdealGasConstPressureReactor`
+Runs the full T x P x phi sweep (27 conditions). Each condition produces:
+- `results/sweep/{mode}/{T}K_{P}atm_phi{phi}/data.csv` — simulation data
+- `results/sweep/{mode}/{T}K_{P}atm_phi{phi}/data.png` — diagnostic plot
+- `results/sweep/{mode}/{T}K_{P}atm_phi{phi}/switch_off.csv` / `switch_on.csv` — (v4_adaptive only)
+- `results/sweep/performance_{mode}.csv` — per-mode performance summary
+- `results/sweep/performance_summary.csv` — aggregated summary (when `--mode all`)
 
-Results output to `results/homo_ode/` or `results/ct/` respectively, with `csv/` and `plots/` subdirectories.
+### Legacy entry point
+
+```bash
+python scripts/main.py   # original sweep (v4 ODE or Cantera, toggle in code)
+```
 
 ### Helper scripts
 
@@ -25,6 +36,7 @@ Results output to `results/homo_ode/` or `results/ct/` respectively, with `csv/`
 python scripts/helpers/run_homo_ode.py          # Standalone ODE simulation run
 python scripts/helpers/modify_scheme.py          # Reduce/modify reaction mechanisms
 python scripts/helpers/plot_concentration_from_csv.py  # Plot from saved CSV data
+python scripts/postprocess.py <csv_path>        # Generate diagnostic plot from CSV
 ```
 
 ## Dependencies
@@ -67,3 +79,17 @@ Plots are 2-panel PNGs: main species (CH₄, O₂, CO₂, H₂O) and radicals (H
 Temperatures: 1600, 1700, 1800 K | Pressures: 1, 10, 20 atm | Equivalence ratios (φ): 0.7, 1.0, 1.3
 Simulation time: 7×10⁻⁴ s | Time step: 1×10⁻⁸ s
 Fuel: CH₄ with air (O₂ + 3.76 N₂)
+
+## Environment
+
+All simulations require the `ct-env` conda environment (Cantera, NumPy, SciPy).
+
+```bash
+conda activate ct-env && python scripts/run_sweep.py --mode v6_nonadaptive
+```
+
+**Mechanism files** are in `mechanisms/` — default is `FFCM2.yaml`.
+
+### Archived scripts
+
+Development/comparison scripts from the v4-v6 iteration cycle are in `scripts/archive/`.

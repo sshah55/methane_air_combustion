@@ -1,0 +1,204 @@
+================================================================================
+Homo_ODE_version6.py — solve_ivp Integration
+================================================================================
+
+Version 6 replaces the manual VODE stepping loop (v4/v5) with a single
+scipy.integrate.solve_ivp call. All other functionality (ODE systems,
+adaptive chemistry, CSV output) is unchanged from v4.
+
+The previous v6 (steady-state detection) has been superseded.
+
+================================================================================
+
+CHANGE 1: reaction_progress — solve_ivp replaces ode + while loop
+------------------------------------------------------------------
+v4/v5 approach (REMOVED):
+    solver = scipy.integrate.ode(rhs)
+    solver.set_integrator('vode', method='bdf', ...)
+    while solver.t < t_end:
+        solver.integrate(solver.t + dt)    # Python round-trip each step
+        self.gas.TPY = solver.y[...]       # Cantera update each step
+        self.states.append(...)            # SolutionArray append each step
+
+    ~70,000 Python loop iterations for t_end=7e-4, dt=1e-8.
+    v5 reduced output frequency but VODE still did the same internal work.
+
+v6 approach (NEW):
+    sol = solve_ivp(rhs, [t_start, t_end], y0,
+                    method='BDF', rtol=1e-8, atol=1e-10,
+                    max_step=dt*100)
+
+    # Store results AFTER solve completes
+    for i in range(sol.t.shape[0]):
+        self.gas.TPY = sol.y[:, i][0], self.P, sol.y[:, i][1:]
+        self.states.append(self.gas.state, t=sol.t[i])
+
+    Single call — solver runs entirely in compiled code until t_end.
+    Gas state updates and SolutionArray appends happen once afterward.
+
+Performance (1600K, 1atm, phi=1.0, const_P, FFCM2 mechanism):
+    v4:      371.64 s   |  70,001 output steps
+    v5:      365.39 s   |   1,050 output steps
+    v6:        0.16 s   |     879 output steps
+    Speedup: ~2,300x vs v4
+
+Accuracy:
+    Final T:   2481.5753 K (v6) vs 2481.5959 K (v4)  — 0.02 K difference
+    Final CH4: 1.561541e-18 (v6) vs 1.561576e-18 (v4) — 5 sig figs match
+
+
+CHANGE 2: __init__ — removed dt_max parameter
+----------------------------------------------
+v5 had dt_max for the adaptive output interval. Since v6 uses solve_ivp
+(no manual output stepping), dt_max is no longer needed.
+
+    v5: def __init__(..., dt_max=None):
+            self.dt_max = dt_max if dt_max is not None else dt * 100
+
+    v6: def __init__(...):
+            (no dt_max)
+
+max_step is set internally in reaction_progress as dt * 100.
+
+
+CHANGE 3: import — solve_ivp replaces scipy.integrate
+------------------------------------------------------
+    v4/v5: import scipy.integrate
+           scipy.integrate.ode(...)
+
+    v6:    from scipy.integrate import solve_ivp
+           solve_ivp(...)
+
+
+CHANGE 4: method default — 'BDF' (uppercase)
+---------------------------------------------
+    v4/v5: method='bdf'   (VODE parameter, lowercase)
+    v6:    method='BDF'   (solve_ivp parameter, uppercase)
+
+Both use Backward Differentiation Formulas for stiff systems, but the
+parameter naming follows each API's convention.
+
+
+REMOVED from previous v6
+-------------------------
+- check_steady_state() — static method for temperature-based SS detection
+- run_to_steady_state() — auto-extending simulation with SS checking
+- track_steady_state / ss_rtol / ss_window / debug params in reaction_progress
+
+These features may be re-added in a future version on top of the solve_ivp
+architecture.
+
+
+UNCHANGED from v4
+-----------------
+- const_V_ODE, const_P_ODE           (RHS functions)
+- policyI                             (Policy I candidate selection)
+- find_adaptive_species               (Policy II Jacobian filtering)
+- adaptive_reaction_progress          (batch-wise adaptive chemistry)
+- to_csv, track_switch_off_to_csv, track_switch_on_to_csv
+- idx_to_species, species_to_idx
+
+================================================================================
+ADAPTIVE CHEMISTRY DEBUGGING LOG
+================================================================================
+
+Baseline (Cantera IdealGasConstPressureReactor): 2481.58 K, CH4=1.57e-18
+v4 adaptive:  2055.65 K, CH4=1.05e-04, 21.58 s, 67 batches
+
+--- Issue 1: solve_ivp fails on short batch intervals ---
+Problem:  max_step=dt*100=1e-6 was larger than the short intervals used by
+          adaptive_reaction_progress (2e-8 for init, 1e-7 for full-progress
+          steps). BDF cold-start couldn't handle this, producing hundreds of
+          "Required step size is less than spacing between numbers" warnings.
+Result:   v6 = 919 K, 927 batches (completely wrong)
+Fix:      max_step = min(dt*100, interval), first_step = min(dt, interval/4)
+
+--- Issue 2: zero-length interval crash ---
+Problem:  When adaptive_t_end == t_start_batch, interval=0, max_step=0.
+          solve_ivp raised "max_step must be positive".
+Fix:      Early return if interval <= 0.
+
+--- Issue 3: accuracy gap vs v4 (CURRENT) ---
+Result after fixes 1+2:  v6 = 1935.63 K, 68 batches, 0.84 s
+          Still 120 K below v4's 2055 K and 546 K below baseline.
+Root cause: v4's VODE takes 1000 steps of dt=1e-8 per batch with continuous
+            solver state. v6's solve_ivp handles each batch in one call with
+            max_step=1e-6 (100x coarser), potentially missing rapid changes.
+
+Attempt 1: Tighten tolerances from rtol=1e-8/atol=1e-10 to rtol=1e-10/atol=1e-12
+Result:   v6 = 1972.56 K, 68 batches, 1.10 s
+          Only +37 K improvement. Tolerances are not the main issue.
+          FAILED — marginal improvement, not worth the extra cost.
+
+Attempt 2: Reduce max_step from dt*100 to dt*10 (keep tighter tolerances)
+Rationale: v4 takes 1000 steps of dt=1e-8 per batch. With max_step=dt*100=1e-6,
+           solve_ivp only needs ~10 steps per 1e-5 batch. Reducing to dt*10=1e-7
+           forces ~100 steps per batch, closer to v4's resolution.
+Result:   v6 = 1973.99 K, 68 batches, 1.69 s
+          Only +1.4 K over attempt 1, but now SLOWER than baseline (1.69 vs 1.51 s).
+          FAILED — max_step is not the issue.
+
+Attempt 3: Switch solver from BDF to LSODA, revert tolerances and max_step
+Rationale: solve_ivp's BDF is a pure Python implementation. v4's VODE is compiled
+           Fortran. LSODA in solve_ivp wraps the compiled Fortran LSODA solver
+           (closely related to VODE), auto-switches stiff/non-stiff methods.
+           Reverted to rtol=1e-8, atol=1e-10, max_step=dt*100.
+Result:   v6 = 1996.91 K, 68 batches, 2.72 s
+          Best temperature so far (+24 K over BDF attempts), but slowest.
+          Still 59 K below v4 (2055 K), 485 K below baseline.
+          FAILED — too slow (2.72 s > baseline 1.52 s) for marginal accuracy gain.
+
+Attempt 4: Skip duplicate initial point from solve_ivp, revert to BDF
+Rationale: solve_ivp returns sol.t[0]=t_start, duplicating the endpoint from
+           the previous call. v4's VODE loop only appends AFTER stepping, so
+           no duplicates. Duplicate boundary points contaminate states[-2] used
+           by find_adaptive_species. Fix: skip sol.t[0] when states already
+           has entries. Reverted to BDF + original tolerances for speed.
+Result:   v6 = 1935.63 K, 68 batches, 0.82 s
+          Identical to pre-attempt results. Duplicate skip had no effect.
+          FAILED — duplicate points were not the issue.
+
+Attempt 5: Force dt-spaced output tail via t_eval, revert duplicate skip
+Rationale: v4's VODE outputs at dt=1e-8 intervals, so states[-2] is always
+           exactly dt before states[-1]. In v6, states[-2] could be dt*100
+           before states[-1] depending on solve_ivp's adaptive stepping. This
+           changes the gas state used by find_adaptive_species for Jacobian and
+           policy decisions, which cascade across all batches.
+           Fix: use t_eval=[t_end-dt, t_end] for long intervals so the last
+           2 stored states match v4's dt spacing exactly.
+Result:   v6 = 2126.79 K, 68 batches, 0.79 s
+          MAJOR IMPROVEMENT. +191 K over previous best. Now SURPASSES v4
+          (2127 K vs 2056 K). Fastest yet. t_eval was the key fix — forcing
+          dt-spaced output at batch tails ensures adaptive decisions match v4.
+          Still 355 K below baseline.
+
+Attempt 6: LSODA + t_eval (combine two best improvements)
+Rationale: LSODA gave +24 K over BDF (attempt 3). t_eval gave +191 K (attempt 5).
+           Combining both should give the best accuracy.
+Result:   v6 = 2056.65 K, 68 batches, 2.70 s
+          Matches v4 almost exactly (2056 vs 2055 K), confirming LSODA
+          reproduces VODE behavior. But slow (2.70 s). BDF+t_eval (attempt 5)
+          is actually BETTER — 2127 K is closer to baseline AND faster.
+          PASSED (validates approach) but BDF+t_eval is preferred.
+
+Attempt 7: ABANDONED — solve_ivp is fundamentally incompatible with adaptive
+           chemistry. The batch-wise stepping, cold-starts, and output spacing
+           cause cascading policy differences regardless of solver/tolerance/
+           output tuning. Best solve_ivp result (2127 K) still 355 K from
+           baseline, and all attempts either sacrificed speed or accuracy.
+
+RESOLUTION: Hybrid approach
+           - reaction_progress: solve_ivp (BDF) — fast for full chemistry
+           - adaptive_reaction_progress: VODE via scipy.integrate.ode — same
+             as v4, compatible with batch-wise adaptive stepping
+           Added _reaction_progress_vode() private method (identical to v4's
+           reaction_progress). adaptive_reaction_progress now calls this
+           instead of reaction_progress.
+Result:   v6 = 2066.80 K, 69 batches, 17.34 s
+          Matches v4 (2055.65 K, 67 batches, 21.58 s) within 11 K.
+          20% faster than v4 for adaptive chemistry.
+          PASSED — hybrid approach confirmed working.
+
+================================================================================
+Version lineage: v4 (base) -> v5 (adaptive output) -> v6 (solve_ivp)
+================================================================================

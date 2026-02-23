@@ -67,6 +67,7 @@ class Homo_Reactor:
         # reaction equations:
         wdot = self.gas.net_production_rates
         if switch_off_species is not None and len(switch_off_species)>0: # handle switch off species: when there are switch off species, the n.p.r. of these species is set to be zero.
+            
             wdot[switch_off_species] = 0
             
         if energy.lower()=="off":
@@ -77,7 +78,7 @@ class Homo_Reactor:
         dYdt = wdot * self.gas.molecular_weights / rho
         return np.hstack((dTdt, dYdt))
     
-    def reaction_progress(self, t_end, t_start=0.0, method='bdf', switch_off_species=None, track_steady_state=False):
+    def reaction_progress(self, t_end, t_start=0.0, method='bdf', switch_off_species=None):
         """Integrate the ODE system from t_start to t_end with time step dt
            Choose reactor type: 'const_V', 'const_P', or 'const_TP'
            It adds a 'self.states' attribute to the class, which is a SolutionArray that stores the states at each time step.
@@ -108,9 +109,6 @@ class Homo_Reactor:
             self.states = ct.SolutionArray(self.gas, 1, extra={'t':[t_start]})
         
         # step 4: integrate the ODE system from t_start to t_end
-        i = 0
-
-        
         while solver.successful() and solver.t < t_end:
             solver.integrate(solver.t + self.dt)
             if self.reactor_type.lower() == "const_v":
@@ -119,65 +117,10 @@ class Homo_Reactor:
                 self.gas.TPY = solver.y[0], self.P, solver.y[1:]
             elif self.reactor_type.lower() == "const_tp":
                 self.gas.TPY = solver.y[0], self.P, solver.y[1:]
-            if i % 100 == 0:
-                print(f't = {solver.t: .3e} s, T = {self.gas.T: .3f} K, P = {self.gas.P: .3f} Pa')
-            i += 1
-            
-            if track_steady_state and i % 1000 == 0:
-                if self.check_steady_state(self.states, rtol=1e-3, window=100):
-                    print(f"Steady state reached at t = {solver.t: .3e} s")
-                    break
             
             self.states.append(self.gas.state, t=solver.t)
             
         return self.states
-    
-    ###### SAMAY'S CODE  ######
-
-    def check_steady_state(states, rtol=1e-3, window=100):
-        """
-        Check if reactor has reached steady state based on temperature derivative
-        
-        Parameters:
-        -----------
-        states : ct.SolutionArray
-            Solution history
-        rtol : float
-            Relative tolerance for dT/dt (default: 0.1% change per unit time)
-        window : int
-            Number of recent points to check
-            
-        Returns:
-        --------
-        bool : True if steady state reached
-        """
-        if len(states.t) < window:
-            return False
-        
-        # Get recent temperature history
-        T_recent = states.T[-window:]
-        t_recent = states.t[-window:]
-        
-        # Calculate average rate of change
-        dT_dt = np.gradient(T_recent, t_recent)
-        
-        # Check if temperature derivative is small
-        avg_dT_dt = np.abs(dT_dt).mean()
-        T_avg = T_recent.mean()
-        
-        # Normalized rate of change
-        relative_change = avg_dT_dt / T_avg
-        
-        return relative_change < rtol
-
-
-
-
-
-
-
-
-
     
     @staticmethod
     def policyI(state, concentration_threshold, epsilon, T_batch):
@@ -186,12 +129,12 @@ class Homo_Reactor:
             concentration_threshold: below which will be considered scs
             epsilon:                 explained in writeup
             T_batch:                 the time interval of a batch of reaction'''
-            
         conc  = state.concentrations
         npr   = state.net_production_rates
 
         # -- 1.  Small-concentration species -------------------------------
         scs_idx = np.where(conc <= concentration_threshold)[0]
+        
         scs_npr = npr[scs_idx]
         
         # -- 2.  μ (“reduced” net–production–rate) for non-SCS -------------
@@ -291,11 +234,11 @@ class Homo_Reactor:
     
         ## initialise parameters for the while loop
         flag = True
-        scs = []
-        scs_npr = []
-        adaptive = []
-        adaptive_mu = []
-        switch_off = []
+        # scs = []
+        # scs_npr = []
+        # adaptive = []
+        # adaptive_mu = []
+        # switch_off = []
         
         ## while loop to perform batches of adaptive reaction progress
         while self.states.t[-1] < t_end-2*dt:
@@ -303,6 +246,10 @@ class Homo_Reactor:
             
             if flag:    # start the new batch
                 switch_off, adaptive, adaptive_mu, scs, scs_npr, adaptive_t_end = self.find_adaptive_species(self.states[-2], self.states[-1], step_batch=step_batch, matrix_threshold=self.matrix_threshold)
+                print(switch_off)
+                yn = input("continue")
+                if yn != "y":
+                    raise SystemExit("Stopping here")
                 self.reaction_progress(t_end=np.min([adaptive_t_end, t_end-dt*2]),t_start=t_start_batch, switch_off_species=switch_off)
             else: # the previous evaluation of the switch off species will be modified
                 self.reaction_progress(t_end=np.min([adaptive_t_end, t_end-dt*2]),t_start=t_start_batch, switch_off_species=switch_off)

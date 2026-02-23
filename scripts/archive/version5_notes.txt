@@ -1,0 +1,163 @@
+Homo_ODE_version5.py — How It Works
+====================================
+
+Overview
+--------
+v5 wraps a Cantera gas object and integrates species mass fraction ODEs
+for homogeneous reactor simulations. It supports three reactor types:
+  - const_V:  constant volume, adiabatic
+  - const_P:  constant pressure, adiabatic
+  - const_TP: constant temperature and pressure (isothermal)
+
+The state vector is [T, Y_1, Y_2, ..., Y_K] where T is temperature and Y_i
+are mass fractions for K species.
+
+
+ODE System
+----------
+The RHS computes:
+  dT/dt  = -(sum of partial_molar_enthalpies * wdot) / (rho * cp)   [const_P]
+         = -(sum of partial_molar_int_energies * wdot) / (rho * cv)  [const_V]
+         = 0                                                          [const_TP]
+  dY_i/dt = wdot_i * MW_i / rho
+
+where wdot = net_production_rates from Cantera (kmol/m^3/s).
+
+When species are "switched off", their wdot is set to zero, freezing their
+concentration and removing their contribution to the energy equation.
+
+
+Solver: VODE with Adaptive Output Stepping (key change from v4)
+---------------------------------------------------------------
+v4 used scipy.integrate.ode with VODE (BDF method), stepping in a Python
+while loop with a fixed output interval of dt (1e-8 s). For t_end = 7e-4 s,
+that's ~70,000 loop iterations, each calling solver.integrate(), updating the
+Cantera gas state, and appending to a SolutionArray.
+
+v5 keeps the same VODE solver but adapts the output interval (dt_out) based
+on how fast the solution is changing:
+
+    target_dT = 2.0 K       — target temperature change per output step
+    target_dY = 1e-3         — target max mass fraction change per output step
+    dt_min    = dt           — minimum output interval (1e-8 s)
+    dt_max    = dt * 100     — maximum output interval (1e-6 s)
+
+After each output step, the interval is scaled:
+    scale_T = target_dT / |dT|
+    scale_Y = target_dY / max|dY_i|
+    scale   = 0.9 * min(scale_T, scale_Y),  clamped to [0.2, 5.0]
+    dt_out  = clamp(dt_out * scale, dt_min, dt_max)
+
+This reduces output points from ~70,000 to ~1,000 in quiet regions while
+keeping dense output near ignition. However, VODE still performs the same
+internal integration work regardless of output frequency.
+
+Performance: 365 s vs 372 s (v4) for 1600K, 1atm, phi=1.0.
+             Output points reduced by ~98.5% (70,000 -> 1,050).
+             Wall-clock improvement is minimal because the bottleneck is
+             VODE's internal stepping, not the output loop overhead.
+
+
+Adaptive Chemistry Algorithm
+-----------------------------
+The adaptive chemistry system reduces computational cost by identifying species
+that are temporarily unimportant and freezing their evolution (setting wdot=0).
+It operates in batches within adaptive_reaction_progress().
+
+The simulation is divided into time batches (default: 1000 * dt = 1e-5 s each).
+At the start of each batch, two policies determine which species to switch off.
+
+
+POLICY I — Candidate Selection (policyI)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Policy I identifies switch-off candidates using two criteria:
+
+1. Small Concentration Species (SCS):
+   Species with concentration <= concentration_threshold (default 1e-11 kmol/m^3)
+   are flagged. These species are present in negligible amounts.
+
+2. Slow Net Production Rate (adaptive species):
+   For non-SCS species, compute the "reduced net production rate":
+       mu_i = wdot_i / C_i
+   where C_i is the molar concentration.
+
+   mu_i is bounded by:
+       lb = -epsilon / ((1 + epsilon) * T_batch)
+       ub =  epsilon / ((1 - epsilon) * T_batch)
+
+   where epsilon (default 0.01) controls how conservative the selection is,
+   and T_batch is the batch duration. Species with mu_i within [lb, ub] are
+   changing slowly enough to be safely frozen for this batch.
+
+   Physically, this means: over the batch interval, the species concentration
+   would change by less than epsilon fraction of its current value.
+
+The union of SCS and slow-mu species forms the initial switch-off candidate set.
+
+
+POLICY II — Jacobian Filtering (find_adaptive_species)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Policy I candidates are refined using the Jacobian of creation rates:
+
+1. Compute the Jacobian matrix: J_ij = d(creation_rate_i) / d(C_j)
+   from Cantera's creation_rates_ddCi.
+
+2. Scale each column by the net production rate: J_scaled = J * wdot
+
+3. Normalize each row by its row sum to get a contribution matrix:
+   J_norm_ij = J_scaled_ij / sum_j(J_scaled_ij)
+
+4. Extract the submatrix M_ij where:
+   - rows = active (switch-on) species
+   - columns = candidate switch-off species
+
+   M_ij represents how much each candidate species contributes to the
+   production of each active species.
+
+5. Iteratively remove candidates from the switch-off list:
+   While any active species has total contribution from switch-off species
+   exceeding matrix_threshold (default 0.1):
+     - Find the single switch-off species with the largest contribution
+     - Move it back to the active set
+
+   This ensures no active species loses more than 10% of its production
+   rate due to frozen species.
+
+
+BATCH EXECUTION (adaptive_reaction_progress)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The overall flow:
+
+1. Run 2 full-chemistry steps to initialize (need two states for Jacobian).
+
+2. For each batch:
+   a. Call find_adaptive_species using the last two states.
+   b. Integrate the batch with frozen species (wdot=0 for switch-off set).
+   c. Run full_progress_steps (default 2) steps with full chemistry.
+   d. Check relaxation: compare current NPR/mu to the values when species
+      were frozen. If any species NPR or mu has grown by more than
+      relax_idx (default 5) times its frozen value:
+        - Remove those species from the switch-off set
+        - Re-run the batch with the reduced switch-off set (flag=False)
+      Otherwise:
+        - Accept the batch and start a new one (flag=True)
+
+3. After all batches, run full chemistry to t_end.
+
+The relaxation check prevents errors from accumulating: if a frozen species
+becomes important during a batch, it gets reactivated.
+
+
+Tuning Parameters
+-----------------
+  epsilon                 (0.01)   — Policy I mu bound. Smaller = more conservative.
+  concentration_threshold (1e-11)  — Below this concentration (kmol/m^3), species
+                                     are considered negligible (SCS).
+  matrix_threshold        (0.1)    — Policy II. Max allowed total contribution of
+                                     frozen species to any active species.
+  relax_idx               (5)      — Relaxation multiplier. If a frozen species'
+                                     rate grows by this factor, reactivate it.
+  dt                      (1e-8)   — Base time step used to define batch duration.
+  step_batch              (1000)   — Number of dt steps per batch (T_batch = 1000*dt).
+  full_progress_steps     (2)      — Full-chemistry steps between batches for
+                                     relaxation checking.

@@ -1,0 +1,334 @@
+(ct-env) C:\Users\samayhs\Documents\CanteraResearch>run_sim methane_air_combustion run_sweep.py
+Running run_sweep.py
+
+[1/27] v6_nonadaptive: 1600K_1atm_phi0.7
+  wall=0.14s  steps=863  T_final=2426.6K  CH4_final=1.8399e-17
+Saved plot to: results\sweep\v6_nonadaptive\1600K_1atm_phi0.7\data.png
+
+[2/27] v6_nonadaptive: 1600K_1atm_phi1.0
+  wall=0.15s  steps=878  T_final=2481.6K  CH4_final=3.1798e-16
+Saved plot to: results\sweep\v6_nonadaptive\1600K_1atm_phi1.0\data.png
+
+[3/27] v6_nonadaptive: 1600K_1atm_phi1.3
+  wall=0.10s  steps=713  T_final=1869.0K  CH4_final=5.5712e-02
+Saved plot to: results\sweep\v6_nonadaptive\1600K_1atm_phi1.3\data.png
+
+[4/27] v6_nonadaptive: 1600K_10atm_phi0.7
+  wall=0.29s  steps=1102  T_final=2779.5K  CH4_final=1.7211e-16
+Saved plot to: results\sweep\v6_nonadaptive\1600K_10atm_phi0.7\data.png
+
+[5/27] v6_nonadaptive: 1600K_10atm_phi1.0
+  wall=0.21s  steps=1064  T_final=2953.4K  CH4_final=1.9800e-14
+Saved plot to: results\sweep\v6_nonadaptive\1600K_10atm_phi1.0\data.png
+
+[6/27] v6_nonadaptive: 1600K_10atm_phi1.3
+  wall=0.19s  steps=1044  T_final=2961.1K  CH4_final=9.0578e-13
+Saved plot to: results\sweep\v6_nonadaptive\1600K_10atm_phi1.3\data.png
+
+[7/27] v6_nonadaptive: 1600K_20atm_phi0.7
+  wall=0.20s  steps=1088  T_final=2809.4K  CH4_final=2.8047e-16
+Saved plot to: results\sweep\v6_nonadaptive\1600K_20atm_phi0.7\data.png
+
+[8/27] v6_nonadaptive: 1600K_20atm_phi1.0
+  wall=0.32s  steps=1204  T_final=3001.7K  CH4_final=4.5639e-14
+Saved plot to: results\sweep\v6_nonadaptive\1600K_20atm_phi1.0\data.png
+
+[9/27] v6_nonadaptive: 1600K_20atm_phi1.3
+  wall=0.17s  steps=1084  T_final=3001.1K  CH4_final=2.8886e-12
+Saved plot to: results\sweep\v6_nonadaptive\1600K_20atm_phi1.3\data.png
+
+[10/27] v6_nonadaptive: 1700K_1atm_phi0.7
+  wall=0.15s  steps=875  T_final=2660.4K  CH4_final=2.7037e-17
+Saved plot to: results\sweep\v6_nonadaptive\1700K_1atm_phi0.7\data.png
+
+[11/27] v6_nonadaptive: 1700K_1atm_phi1.0
+  wall=0.15s  steps=893  T_final=2796.3K  CH4_final=1.0806e-15
+Saved plot to: results\sweep\v6_nonadaptive\1700K_1atm_phi1.0\data.png
+
+[12/27] v6_nonadaptive: 1700K_1atm_phi1.3
+  wall=0.15s  steps=897  T_final=2822.9K  CH4_final=1.8962e-14
+Saved plot to: results\sweep\v6_nonadaptive\1700K_1atm_phi1.3\data.png
+
+[13/27] v6_nonadaptive: 1700K_10atm_phi0.7
+  wall=0.25s  steps=1111  T_final=2836.6K  CH4_final=3.1042e-16
+Saved plot to: results\sweep\v6_nonadaptive\1700K_10atm_phi0.7\data.png
+
+[14/27] v6_nonadaptive: 1700K_10atm_phi1.0
+  wall=0.28s  steps=1163  T_final=2998.1K  CH4_final=2.5182e-14
+Saved plot to: results\sweep\v6_nonadaptive\1700K_10atm_phi1.0\data.png
+
+[15/27] v6_nonadaptive: 1700K_10atm_phi1.3
+  wall=0.26s  steps=1138  T_final=3013.0K  CH4_final=8.7584e-13
+Saved plot to: results\sweep\v6_nonadaptive\1700K_10atm_phi1.3\data.png
+
+[16/27] v6_nonadaptive: 1700K_20atm_phi0.7
+  wall=0.43s  steps=1358  T_final=2870.8K  CH4_final=5.3147e-16
+Saved plot to: results\sweep\v6_nonadaptive\1700K_20atm_phi0.7\data.png
+
+[17/27] v6_nonadaptive: 1700K_20atm_phi1.0
+  wall=0.26s  steps=1183  T_final=3049.8K  CH4_final=5.8909e-14
+Saved plot to: results\sweep\v6_nonadaptive\1700K_20atm_phi1.0\data.png
+
+[18/27] v6_nonadaptive: 1700K_20atm_phi1.3
+  wall=0.17s  steps=1106  T_final=3058.5K  CH4_final=2.7272e-12
+Saved plot to: results\sweep\v6_nonadaptive\1700K_20atm_phi1.3\data.png
+
+[19/27] v6_nonadaptive: 1800K_1atm_phi0.7
+  wall=0.14s  steps=891  T_final=2729.8K  CH4_final=0.0000e+00
+Saved plot to: results\sweep\v6_nonadaptive\1800K_1atm_phi0.7\data.png
+
+[20/27] v6_nonadaptive: 1800K_1atm_phi1.0
+  wall=0.15s  steps=907  T_final=2845.1K  CH4_final=1.4943e-15
+Saved plot to: results\sweep\v6_nonadaptive\1800K_1atm_phi1.0\data.png
+
+[21/27] v6_nonadaptive: 1800K_1atm_phi1.3
+  wall=0.15s  steps=913  T_final=2869.7K  CH4_final=2.2614e-14
+Saved plot to: results\sweep\v6_nonadaptive\1800K_1atm_phi1.3\data.png
+
+[22/27] v6_nonadaptive: 1800K_10atm_phi0.7
+  wall=0.35s  steps=1207  T_final=2891.3K  CH4_final=5.2524e-16
+Saved plot to: results\sweep\v6_nonadaptive\1800K_10atm_phi0.7\data.png
+
+[23/27] v6_nonadaptive: 1800K_10atm_phi1.0
+  wall=0.19s  steps=1097  T_final=3041.7K  CH4_final=3.1559e-14
+Saved plot to: results\sweep\v6_nonadaptive\1800K_10atm_phi1.0\data.png
+
+[24/27] v6_nonadaptive: 1800K_10atm_phi1.3
+  wall=0.18s  steps=1085  T_final=3062.1K  CH4_final=8.6733e-13
+Saved plot to: results\sweep\v6_nonadaptive\1800K_10atm_phi1.3\data.png
+
+[25/27] v6_nonadaptive: 1800K_20atm_phi0.7
+  wall=0.31s  steps=1164  T_final=2929.6K  CH4_final=9.4106e-16
+Saved plot to: results\sweep\v6_nonadaptive\1800K_20atm_phi0.7\data.png
+
+[26/27] v6_nonadaptive: 1800K_20atm_phi1.0
+  wall=0.22s  steps=1134  T_final=3096.7K  CH4_final=7.4889e-14
+Saved plot to: results\sweep\v6_nonadaptive\1800K_20atm_phi1.0\data.png
+
+[27/27] v6_nonadaptive: 1800K_20atm_phi1.3
+  wall=0.23s  steps=1132  T_final=3112.8K  CH4_final=2.6492e-12
+Saved plot to: results\sweep\v6_nonadaptive\1800K_20atm_phi1.3\data.png
+
+Performance summary saved to results\sweep\performance_v6_nonadaptive.csv
+
+[1/27] v4_adaptive: 1600K_1atm_phi0.7
+  wall=25.00s  steps=70000  T_final=2413.9K  CH4_final=1.2272e-10
+Saved plot to: results\sweep\v4_adaptive\1600K_1atm_phi0.7\data.png
+
+[2/27] v4_adaptive: 1600K_1atm_phi1.0
+  wall=16.79s  steps=70000  T_final=1989.0K  CH4_final=2.5613e-02
+Saved plot to: results\sweep\v4_adaptive\1600K_1atm_phi1.0\data.png
+
+[3/27] v4_adaptive: 1600K_1atm_phi1.3
+  wall=8.56s  steps=70000  T_final=1741.6K  CH4_final=9.0344e-02
+Saved plot to: results\sweep\v4_adaptive\1600K_1atm_phi1.3\data.png
+
+[4/27] v4_adaptive: 1600K_10atm_phi0.7
+  wall=186.65s  steps=70000  T_final=2783.9K  CH4_final=4.8981e-16
+Saved plot to: results\sweep\v4_adaptive\1600K_10atm_phi0.7\data.png
+
+[5/27] v4_adaptive: 1600K_10atm_phi1.0
+  wall=486.73s  steps=70000  T_final=2967.7K  CH4_final=5.5361e-14
+Saved plot to: results\sweep\v4_adaptive\1600K_10atm_phi1.0\data.png
+
+[6/27] v4_adaptive: 1600K_10atm_phi1.3
+  wall=477.89s  steps=70000  T_final=2972.9K  CH4_final=8.4727e-13
+Saved plot to: results\sweep\v4_adaptive\1600K_10atm_phi1.3\data.png
+
+[7/27] v4_adaptive: 1600K_20atm_phi0.7
+  wall=701.41s  steps=70000  T_final=2840.7K  CH4_final=6.8303e-17
+Saved plot to: results\sweep\v4_adaptive\1600K_20atm_phi0.7\data.png
+
+[8/27] v4_adaptive: 1600K_20atm_phi1.0
+  wall=831.72s  steps=70000  T_final=2759.1K  CH4_final=3.4333e-09
+Saved plot to: results\sweep\v4_adaptive\1600K_20atm_phi1.0\data.png
+
+[9/27] v4_adaptive: 1600K_20atm_phi1.3
+  wall=707.45s  steps=70000  T_final=3012.7K  CH4_final=2.7493e-12
+Saved plot to: results\sweep\v4_adaptive\1600K_20atm_phi1.3\data.png
+
+[10/27] v4_adaptive: 1700K_1atm_phi0.7
+  wall=21.74s  steps=70000  T_final=2665.0K  CH4_final=2.1224e-13
+Saved plot to: results\sweep\v4_adaptive\1700K_1atm_phi0.7\data.png
+
+[11/27] v4_adaptive: 1700K_1atm_phi1.0
+  wall=18.32s  steps=70000  T_final=2786.7K  CH4_final=8.6377e-13
+Saved plot to: results\sweep\v4_adaptive\1700K_1atm_phi1.0\data.png
+
+[12/27] v4_adaptive: 1700K_1atm_phi1.3
+  wall=21.82s  steps=70000  T_final=2809.3K  CH4_final=5.9088e-12
+Saved plot to: results\sweep\v4_adaptive\1700K_1atm_phi1.3\data.png
+
+[13/27] v4_adaptive: 1700K_10atm_phi0.7
+  wall=193.13s  steps=70000  T_final=2835.6K  CH4_final=1.7576e-15
+Saved plot to: results\sweep\v4_adaptive\1700K_10atm_phi0.7\data.png
+
+[14/27] v4_adaptive: 1700K_10atm_phi1.0
+  wall=328.48s  steps=70000  T_final=3000.7K  CH4_final=4.2308e-14
+Saved plot to: results\sweep\v4_adaptive\1700K_10atm_phi1.0\data.png
+
+[15/27] v4_adaptive: 1700K_10atm_phi1.3
+  wall=255.76s  steps=70000  T_final=3019.3K  CH4_final=2.1474e-12
+Saved plot to: results\sweep\v4_adaptive\1700K_10atm_phi1.3\data.png
+
+[16/27] v4_adaptive: 1700K_20atm_phi0.7
+  wall=599.54s  steps=70000  T_final=2884.0K  CH4_final=0.0000e+00
+Saved plot to: results\sweep\v4_adaptive\1700K_20atm_phi0.7\data.png
+
+[17/27] v4_adaptive: 1700K_20atm_phi1.0
+  wall=740.28s  steps=70000  T_final=3052.8K  CH4_final=1.9098e-14
+Saved plot to: results\sweep\v4_adaptive\1700K_20atm_phi1.0\data.png
+
+[18/27] v4_adaptive: 1700K_20atm_phi1.3
+  wall=590.54s  steps=70000  T_final=3061.5K  CH4_final=3.5864e-12
+Saved plot to: results\sweep\v4_adaptive\1700K_20atm_phi1.3\data.png
+
+[19/27] v4_adaptive: 1800K_1atm_phi0.7
+  wall=29.64s  steps=70000  T_final=2701.7K  CH4_final=2.5445e-14
+Saved plot to: results\sweep\v4_adaptive\1800K_1atm_phi0.7\data.png
+
+[20/27] v4_adaptive: 1800K_1atm_phi1.0
+  wall=35.86s  steps=70000  T_final=2818.1K  CH4_final=1.4071e-13
+Saved plot to: results\sweep\v4_adaptive\1800K_1atm_phi1.0\data.png
+
+[21/27] v4_adaptive: 1800K_1atm_phi1.3
+  wall=35.42s  steps=70000  T_final=2849.3K  CH4_final=2.2447e-12
+Saved plot to: results\sweep\v4_adaptive\1800K_1atm_phi1.3\data.png
+
+[22/27] v4_adaptive: 1800K_10atm_phi0.7
+  wall=91.13s  steps=70000  T_final=2881.5K  CH4_final=1.6559e-15
+Saved plot to: results\sweep\v4_adaptive\1800K_10atm_phi0.7\data.png
+
+[23/27] v4_adaptive: 1800K_10atm_phi1.0
+  wall=75.18s  steps=70000  T_final=3024.6K  CH4_final=1.3984e-14
+Saved plot to: results\sweep\v4_adaptive\1800K_10atm_phi1.0\data.png
+
+[24/27] v4_adaptive: 1800K_10atm_phi1.3
+  wall=413.63s  steps=70000  T_final=3066.4K  CH4_final=9.1196e-13
+Saved plot to: results\sweep\v4_adaptive\1800K_10atm_phi1.3\data.png
+
+[25/27] v4_adaptive: 1800K_20atm_phi0.7
+  wall=86.24s  steps=70000  T_final=2826.0K  CH4_final=6.9584e-17
+Saved plot to: results\sweep\v4_adaptive\1800K_20atm_phi0.7\data.png
+
+[26/27] v4_adaptive: 1800K_20atm_phi1.0
+  wall=59.21s  steps=70000  T_final=2998.8K  CH4_final=0.0000e+00
+Saved plot to: results\sweep\v4_adaptive\1800K_20atm_phi1.0\data.png
+
+[27/27] v4_adaptive: 1800K_20atm_phi1.3
+  wall=512.84s  steps=70000  T_final=3107.1K  CH4_final=1.8523e-13
+Saved plot to: results\sweep\v4_adaptive\1800K_20atm_phi1.3\data.png
+
+Performance summary saved to results\sweep\performance_v4_adaptive.csv
+
+[1/27] ct_native: 1600K_1atm_phi0.7
+  wall=1.58s  steps=70000  T_final=2426.6K  CH4_final=2.6483e-17
+Saved plot to: results\sweep\ct_native\1600K_1atm_phi0.7\data.png
+
+[2/27] ct_native: 1600K_1atm_phi1.0
+  wall=1.54s  steps=70000  T_final=2481.6K  CH4_final=3.1978e-16
+Saved plot to: results\sweep\ct_native\1600K_1atm_phi1.0\data.png
+
+[3/27] ct_native: 1600K_1atm_phi1.3
+  wall=1.46s  steps=70000  T_final=1869.0K  CH4_final=5.5712e-02
+Saved plot to: results\sweep\ct_native\1600K_1atm_phi1.3\data.png
+
+[4/27] ct_native: 1600K_10atm_phi0.7
+  wall=1.56s  steps=70000  T_final=2779.5K  CH4_final=1.7211e-16
+Saved plot to: results\sweep\ct_native\1600K_10atm_phi0.7\data.png
+
+[5/27] ct_native: 1600K_10atm_phi1.0
+  wall=1.57s  steps=70000  T_final=2953.4K  CH4_final=1.9800e-14
+Saved plot to: results\sweep\ct_native\1600K_10atm_phi1.0\data.png
+
+[6/27] ct_native: 1600K_10atm_phi1.3
+  wall=1.56s  steps=70000  T_final=2961.1K  CH4_final=9.0578e-13
+Saved plot to: results\sweep\ct_native\1600K_10atm_phi1.3\data.png
+
+[7/27] ct_native: 1600K_20atm_phi0.7
+  wall=1.51s  steps=70000  T_final=2809.4K  CH4_final=2.8047e-16
+Saved plot to: results\sweep\ct_native\1600K_20atm_phi0.7\data.png
+
+[8/27] ct_native: 1600K_20atm_phi1.0
+  wall=1.55s  steps=70000  T_final=3001.7K  CH4_final=4.5639e-14
+Saved plot to: results\sweep\ct_native\1600K_20atm_phi1.0\data.png
+
+[9/27] ct_native: 1600K_20atm_phi1.3
+  wall=1.55s  steps=70000  T_final=3001.1K  CH4_final=2.8886e-12
+Saved plot to: results\sweep\ct_native\1600K_20atm_phi1.3\data.png
+
+[10/27] ct_native: 1700K_1atm_phi0.7
+  wall=1.65s  steps=70000  T_final=2660.4K  CH4_final=2.7036e-17
+Saved plot to: results\sweep\ct_native\1700K_1atm_phi0.7\data.png
+
+[11/27] ct_native: 1700K_1atm_phi1.0
+  wall=1.56s  steps=70000  T_final=2796.3K  CH4_final=1.0852e-15
+Saved plot to: results\sweep\ct_native\1700K_1atm_phi1.0\data.png
+
+[12/27] ct_native: 1700K_1atm_phi1.3
+  wall=1.57s  steps=70000  T_final=2822.9K  CH4_final=1.8930e-14
+Saved plot to: results\sweep\ct_native\1700K_1atm_phi1.3\data.png
+
+[13/27] ct_native: 1700K_10atm_phi0.7
+  wall=1.56s  steps=70000  T_final=2836.6K  CH4_final=3.1042e-16
+Saved plot to: results\sweep\ct_native\1700K_10atm_phi0.7\data.png
+
+[14/27] ct_native: 1700K_10atm_phi1.0
+  wall=1.55s  steps=70000  T_final=2998.1K  CH4_final=2.5182e-14
+Saved plot to: results\sweep\ct_native\1700K_10atm_phi1.0\data.png
+
+[15/27] ct_native: 1700K_10atm_phi1.3
+  wall=1.58s  steps=70000  T_final=3013.0K  CH4_final=8.7584e-13
+Saved plot to: results\sweep\ct_native\1700K_10atm_phi1.3\data.png
+
+[16/27] ct_native: 1700K_20atm_phi0.7
+  wall=1.54s  steps=70000  T_final=2870.8K  CH4_final=5.3147e-16
+Saved plot to: results\sweep\ct_native\1700K_20atm_phi0.7\data.png
+
+[17/27] ct_native: 1700K_20atm_phi1.0
+  wall=1.53s  steps=70000  T_final=3049.8K  CH4_final=5.8909e-14
+Saved plot to: results\sweep\ct_native\1700K_20atm_phi1.0\data.png
+
+[18/27] ct_native: 1700K_20atm_phi1.3
+  wall=1.53s  steps=70000  T_final=3058.5K  CH4_final=2.7272e-12
+Saved plot to: results\sweep\ct_native\1700K_20atm_phi1.3\data.png
+
+[19/27] ct_native: 1800K_1atm_phi0.7
+  wall=1.56s  steps=70000  T_final=2729.8K  CH4_final=4.1920e-17
+Saved plot to: results\sweep\ct_native\1800K_1atm_phi0.7\data.png
+
+[20/27] ct_native: 1800K_1atm_phi1.0
+  wall=1.55s  steps=70000  T_final=2845.1K  CH4_final=1.4944e-15
+Saved plot to: results\sweep\ct_native\1800K_1atm_phi1.0\data.png
+
+[21/27] ct_native: 1800K_1atm_phi1.3
+  wall=1.56s  steps=70000  T_final=2869.7K  CH4_final=2.2614e-14
+Saved plot to: results\sweep\ct_native\1800K_1atm_phi1.3\data.png
+
+[22/27] ct_native: 1800K_10atm_phi0.7
+  wall=1.55s  steps=70000  T_final=2891.3K  CH4_final=5.2524e-16
+Saved plot to: results\sweep\ct_native\1800K_10atm_phi0.7\data.png
+
+[23/27] ct_native: 1800K_10atm_phi1.0
+  wall=1.60s  steps=70000  T_final=3041.7K  CH4_final=3.1559e-14
+Saved plot to: results\sweep\ct_native\1800K_10atm_phi1.0\data.png
+
+[24/27] ct_native: 1800K_10atm_phi1.3
+  wall=1.56s  steps=70000  T_final=3062.1K  CH4_final=8.6733e-13
+Saved plot to: results\sweep\ct_native\1800K_10atm_phi1.3\data.png
+
+[25/27] ct_native: 1800K_20atm_phi0.7
+  wall=1.57s  steps=70000  T_final=2929.6K  CH4_final=9.4106e-16
+Saved plot to: results\sweep\ct_native\1800K_20atm_phi0.7\data.png
+
+[26/27] ct_native: 1800K_20atm_phi1.0
+  wall=1.55s  steps=70001  T_final=3096.7K  CH4_final=7.4889e-14
+Saved plot to: results\sweep\ct_native\1800K_20atm_phi1.0\data.png
+
+[27/27] ct_native: 1800K_20atm_phi1.3
+  wall=1.55s  steps=70003  T_final=3112.8K  CH4_final=2.6492e-12
+Saved plot to: results\sweep\ct_native\1800K_20atm_phi1.3\data.png
+
+Performance summary saved to results\sweep\performance_ct_native.csv
+
+Aggregated summary saved to results/sweep/performance_summary.csv

@@ -1,0 +1,100 @@
+================================================================================
+Homo_ODE_version5.py — Adaptive Output Stepping
+================================================================================
+
+Version 5 is identical to version 4 except for the changes listed below.
+
+================================================================================
+
+CHANGE 1: __init__ signature — added dt_max parameter (line 21)
+---------------------------------------------------------------
+Old:
+  def __init__(self, gas, reactor_type, epsilon=0.1,
+               concentration_threshold=1e-9, dt=1e-8,
+               matrix_threshold=0.1, relax_idx=10):
+
+New:
+  def __init__(self, gas, reactor_type, epsilon=0.1,
+               concentration_threshold=1e-9, dt=1e-8,
+               matrix_threshold=0.1, relax_idx=10, dt_max=None):
+
+New attribute (line 27):
+  self.dt_max = dt_max if dt_max is not None else dt * 100
+  (default: 1e-6 when dt=1e-8)
+
+
+CHANGE 2: VODE nsteps increased (line 103)
+------------------------------------------
+Old:
+  solver.set_integrator('vode', method=method, with_jacobian=True)
+
+New:
+  solver.set_integrator('vode', method=method, with_jacobian=True, nsteps=5000)
+
+Larger output intervals require more internal VODE steps to reach.
+Default nsteps=500 caused "Excess work done" warnings. Raised to 5000.
+
+
+CHANGE 3: reaction_progress — adaptive output interval (lines 111-148)
+----------------------------------------------------------------------
+Replaced the fixed-step loop:
+
+  while solver.successful() and solver.t < t_end:
+      solver.integrate(solver.t + self.dt)
+      ...
+      self.states.append(self.gas.state, t=solver.t)
+
+With an adaptive output interval loop that:
+
+  1. Initialises dt_out = self.dt and y_prev = solver.y.copy()
+  2. Each step integrates to min(solver.t + dt_out, t_end)
+  3. After recording the state, computes:
+       dT     = abs(T_new - T_prev)
+       dY_max = max(abs(Y_new - Y_prev))
+  4. Scales dt_out for the next step:
+       scale_T = target_dT / dT       (target_dT = 2.0 K)
+       scale_Y = target_dY / dY_max   (target_dY = 1e-3)
+       scale   = 0.9 * min(scale_T, scale_Y), clamped to [0.2, 5.0]
+       dt_out  = clamp(dt_out * scale, self.dt, self.dt_max)
+  5. Prints progress every 500 steps (was every 100 in v4), now also
+     showing dt_out in the print line.
+
+Method signature and return type are unchanged. All other methods
+(const_V_ODE, const_P_ODE, policyI, find_adaptive_species,
+adaptive_reaction_progress, to_csv, etc.) are identical to version 4.
+
+================================================================================
+
+VERIFICATION RESULTS (1600K, 1atm, phi=1.0)
+--------------------------------------------
+Run with: run_sim2 methane_air_combustion run_verification.py
+
+  V4: 70,001 output steps
+  V5:  1,050 output steps  (98.5% reduction)
+  V5 wall-clock: 354 s
+
+Error comparison (v5 interpolated onto v4 time grid):
+
+  Column                  Max Abs Err  Max Rel Err %  Mean Abs Err
+  -----------------------------------------------------------------
+  T [K]                    1.50e-02        0.0006%    5.34e-04
+  CH4 [kmol/m^3]           8.60e-09       15.4529%    6.04e-10
+  O2  [kmol/m^3]           5.20e-08        0.0247%    9.51e-10
+  CO2 [kmol/m^3]           3.19e-08          tiny*    3.15e-10
+  H2O [kmol/m^3]           3.19e-08      323.0910%    6.37e-10
+  H   [kmol/m^3]           1.23e-08       12.9702%    1.34e-10
+  OH  [kmol/m^3]           2.98e-08       90.3514%    7.28e-11
+  CO  [kmol/m^3]           3.29e-08          tiny*    5.89e-10
+
+  * Max relative error is meaningless where v4 values are near zero.
+
+Notes:
+  - Absolute errors are all <6e-08 kmol/m^3 — negligible.
+  - Large relative errors (CH4, H2O, OH, H) occur only where the
+    reference value is near zero (early/late in the simulation).
+  - Temperature error is 0.015 K max — excellent agreement.
+  - Errors are interpolation artifacts from the coarser v5 time grid,
+    not solver inaccuracy. Both versions solve the same ODEs.
+
+NOTE: Steady state detection was moved to version 6 (Homo_ODE_version6.py).
+See version6_changes.txt for details.

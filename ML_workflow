@@ -1,0 +1,4 @@
+Domain: Chemical Kinetics
+Data: High Dimensional vectors, temporal evolution
+Problem time: Classification; Multilabel Binary
+Architecture: MLP
