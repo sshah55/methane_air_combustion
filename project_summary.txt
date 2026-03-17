@@ -1,0 +1,228 @@
+ PROJECT SUMMARY — Methane-Air Combustion Research
+================================================================================
+Last updated: 2026-03-08
+
+1. WHAT THIS PROJECT IS
+================================================================================
+A Python/Cantera research project for simulating homogeneous methane-air
+combustion using detailed chemistry (FFCM2 mechanism, 100 species, 400+
+reactions). The project has evolved through several phases:
+
+  Phase 1: Building custom ODE solvers (v4-v6) that wrap Cantera kinetics
+  Phase 2: Implementing adaptive chemistry reduction (switching species on/off)
+  Phase 3: Comparing solver approaches via parameter sweeps
+  Phase 4: Training an MLP neural network to predict which species to switch off
+
+2. SOLVER VERSIONS
+================================================================================
+  v4 (Homo_ODE_version4.py) — CORE, ACTIVE
+    - SciPy VODE solver (BDF), fixed dt=1e-8 output stepping
+    - Full adaptive chemistry: Policy I (concentration + rate thresholds) and
+      Policy II (Jacobian-based refinement)
+    - Produces 70,000 steps per simulation -> slow but accurate
+    - Used for: adaptive sweeps, training data generation
+
+  v5 (Homo_ODE_version5.py) — EXPERIMENTAL, ARCHIVED
+    - Added adaptive output stepping (fewer output points, same internal accuracy)
+    - Reduced 70,000 steps to ~1,000 steps with negligible error
+    - Added steady-state detection and auto-extension
+    - Wall-clock time similar to v4 (VODE overhead dominates, not output)
+
+  v5_beta (Homo_ODE_version5_beta.py) — EXPERIMENTAL, ARCHIVED
+    - Variant of v5 (details unclear)
+
+  v6 (Homo_ODE_version6.py) — ACTIVE
+    - Switched from VODE to scipy.integrate.solve_ivp with BDF method
+    - Full chemistry only (no adaptive species switching)
+    - DRAMATICALLY faster: ~0.15-0.43s vs v4's 8-830s per condition
+    - Used for: "v6_nonadaptive" sweep mode
+
+  v4_MLP (Homo_ODE_version4_MLP.py) — EXPERIMENTAL
+    - Fork of v4 that integrates MLP predictions for adaptive species selection
+    - Replaces Policy I + Policy II with neural network inference
+
+3. SWEEP RESULTS (27 conditions each)
+================================================================================
+  Conditions: T = {1600, 1700, 1800} K
+              P = {1, 10, 20} atm
+              phi = {0.7, 1.0, 1.3}
+  Reactor: constant pressure, adiabatic
+  Sim time: 7e-4 s, dt = 1e-8 s
+  Mechanism: FFCM2.yaml (full, ~100 species)
+
+  Performance comparison (all 27 conditions):
+  +-----------------+------------------+------------------+
+  | Mode            | Total wall time  | Per-condition    |
+  +-----------------+------------------+------------------+
+  | v6_nonadaptive  | ~5.8 s           | 0.10 - 0.43 s   |
+  | ct_native       | ~42 s            | ~1.5 s each      |
+  | v4_adaptive     | ~6,880 s (~1.9h) | 8 - 830 s        |
+  +-----------------+------------------+------------------+
+
+  Accuracy: v6_nonadaptive and ct_native agree to machine precision on T_final
+  and CH4 mole fraction. v4_adaptive mostly agrees but shows some deviations
+  at low-T, low-P conditions (1600K, 1atm: phi=1.0 and phi=1.3 fail to
+  reach complete combustion in the allotted sim time with adaptive chemistry).
+
+4. MACHINE LEARNING COMPONENT
+================================================================================
+  Goal: Train an MLP to predict which species can be safely switched off at
+  each timestep, replacing the expensive Policy I + II Jacobian calculation.
+
+  Training data:
+    - 12 conditions at 1 atm (T={1200,1400,1600,1800}K x phi={0.7,1.0,1.3})
+    - Input (X): [P, T, concentration_1, ..., concentration_96] = 98 features
+    - Output (Y): binary vector [0/1 for each species] = 96 outputs
+    - Stored in results/training data/adaptive_v4/
+
+  Model (AdaptiveMLP_v1):
+    - Architecture: 98 -> 512 -> 256 -> 128 -> 96 (with ReLU + dropout 0.4)
+    - Loss: BCELoss, Optimizer: Adam (lr=0.001), 1000 epochs
+    - Weights saved to model/adaptive_mlp_weights_v1.pth
+    - Normalization params: model/X_mean.npy, model/X_std.npy
+
+  Status: Model is trained and saved. Inference wrapper (AdaptiveMLPWrapper)
+  exists and is integrated into Homo_ODE_version4_MLP. Has been tested on
+  at least one condition (T=1500K, P=1atm, phi=0.9) via main_mlp.py.
+  Results in results/model data/adaptive_v4/.
+
+5. ACTIVE SCRIPTS
+================================================================================
+  scripts/run_sweep.py        — Main entry point. Runs 27-condition sweeps
+                                 for v6_nonadaptive, v4_adaptive, ct_native.
+  scripts/main.py             — Legacy sweep runner (v4 ODE or Cantera).
+  scripts/main_mlp.py         — MLP-augmented adaptive chemistry runner.
+  scripts/run_mlp.py          — Training script for the AdaptiveMLP.
+  scripts/postprocess.py      — Multi-panel diagnostic plot generator.
+  scripts/testing.py          — Quick test script (counts CSV columns).
+
+  scripts/helpers/:
+    Homo_ODE_version4.py      — Core solver with adaptive chemistry.
+    Homo_ODE_version6.py      — Fast solve_ivp BDF solver.
+    Homo_ODE_version4_MLP.py  — v4 + MLP species selection.
+    AdaptiveMLP_v1.py         — MLP model, dataset, training, wrapper.
+    Homo_ODE_version5.py      — Adaptive output stepping (archived).
+    Homo_ODE_version5_beta.py — v5 variant (archived).
+    modify_scheme.py          — YAML mechanism manipulator.
+    plot_concentration_from_csv.py — Simple plotter.
+    run_homo_ode.py           — Standalone ODE run helper.
+
+6. RESULTS DIRECTORY STRUCTURE
+================================================================================
+  results/
+    sweep/                    — PRIMARY: unified sweep output
+      v6_nonadaptive/         — 27 dirs, each with data.csv + data.png
+      v4_adaptive/            — 27 dirs, each with data/switch CSVs + png
+      ct_native/              — 27 dirs, each with data.csv + data.png
+      performance_*.csv       — Timing/accuracy summaries
+    training data/            — MLP training data (12 conditions at 1 atm)
+    model data/               — MLP inference output
+    ct/                       — Legacy Cantera runs (27 conditions, old format)
+    homo_ode/                 — Legacy v4 ODE runs (7 conditions, old format)
+    comparison/               — v4/v5/v5beta comparison (1 condition)
+    comparison_adaptive/      — v4/v6 adaptive comparison (1 condition)
+    comparison_cantera_v6/    — Cantera/v6 comparison (1 condition)
+    verification/             — v5 verification data
+    verification_v6_nonadaptive/ — v6 verification data
+
+7. MECHANISM FILES
+================================================================================
+  mechanisms/FFCM2.yaml       — Full FFCM2 (~100 species, 400+ reactions)
+  mechanisms/FFCM2_26.yaml    — Reduced 26-species variant (unused in sweeps)
+
+8. LOOSE FILES IN ROOT
+================================================================================
+  X_train.csv, X_train.npy    — MLP training inputs (untracked by git)
+  Y_train.csv, Y_train.npy    — MLP training labels (untracked by git)
+  sweep_results.txt           — Console log of the full sweep run
+  CLAUDE.md                   — Project guidance for Claude Code
+  ML_workflow/                — Empty directory (placeholder?)
+  model/                      — Saved MLP weights + normalization stats
+
+
+================================================================================
+CLEANUP SUGGESTIONS
+================================================================================
+
+HIGH PRIORITY — Reduce clutter and confusion
+--------------------------------------------------------------------------------
+1. DELETE results/ct/ and results/homo_ode/
+   These are legacy runs from main.py with an older naming convention
+   (pressure in Pa instead of atm, T=2700K instead of 1700K). The same
+   conditions are now covered by results/sweep/ with better organization.
+   ~54 CSV + 54 PNG files.
+
+2. DELETE results/comparison/, comparison_adaptive/, comparison_cantera_v6/
+   These are one-off single-condition comparisons from the v4-v6 development
+   cycle. Their purpose is served by the sweep results + performance_summary.csv.
+   Also contains "attempt3" files suggesting iterative debugging.
+
+3. DELETE results/verification/ and results/verification_v6_nonadaptive/
+   One-off verification files from v5/v6 development. No longer needed since
+   the full sweep validates accuracy.
+
+4. MOVE X_train.*, Y_train.* INTO results/training data/ or a data/ folder
+   These numpy/CSV files are sitting in the project root, untracked by git.
+   They belong with the training data.
+
+5. DELETE or MOVE sweep_results.txt
+   This is a console log copy of the sweep run. The same information exists
+   in performance_summary.csv in a more usable format.
+
+6. DELETE ML_workflow/ (empty directory)
+   Either populate it or remove it.
+
+MEDIUM PRIORITY — Code organization
+--------------------------------------------------------------------------------
+7. ARCHIVE OR DELETE Homo_ODE_version5.py and Homo_ODE_version5_beta.py
+   v5 was an experiment in adaptive output stepping. It didn't meaningfully
+   improve wall-clock time (VODE overhead dominates). v6 superseded it entirely.
+   Move to scripts/archive/ or delete.
+
+8. CONSOLIDATE main.py, main_mlp.py, and run_sweep.py
+   - main.py is the old sweep runner with hardcoded sys.path and interactive
+     input() prompts. run_sweep.py replaced it.
+   - main_mlp.py duplicates run_v4_adaptive from run_sweep.py and adds MLP.
+   Consider archiving main.py and integrating MLP mode into run_sweep.py.
+
+9. DELETE testing.py
+   It just splits a CSV header string and prints the count. No test logic.
+
+10. CLEAN UP HARDCODED PATHS
+    main.py and main_mlp.py use:
+      sys.path.append('C:\\Users\\samayhs\\Documents\\...')
+    run_sweep.py already does this portably with:
+      sys.path.append(os.path.join(os.path.dirname(__file__), 'helpers'))
+    Fix or archive the scripts with hardcoded paths.
+
+11. FIX main.py BUGS
+    - run_cantera_sim() uses T_list = [1600, 2700, 1800] (2700 instead of 1700)
+    - run_homo_ode() has dead code: yn = "n" then checks yn == 'y' (never true)
+    - run_cantera_sim() calls input() which blocks in batch mode
+    These are moot if you archive main.py.
+
+LOW PRIORITY — Polish
+--------------------------------------------------------------------------------
+12. ADD .gitignore ENTRIES for model/, *.npy, *.pth
+    The trained model weights and numpy arrays shouldn't be in git history.
+
+13. REMOVE __pycache__/ DIRECTORIES
+    There's a __pycache__/ under scripts/ and scripts/helpers/. These are
+    generated files. Ensure __pycache__/ is in .gitignore (it may already be).
+
+14. STANDARDIZE results/ NAMING
+    - Sweep uses: 1600K_1atm_phi0.7/
+    - Training data uses: T1600_P101325Pa_phi0.7/
+    - Legacy uses: FFCM2_mechanism_1600K_101325atm_0.7.csv
+    If you regenerate training data in the future, consider matching the
+    sweep naming convention.
+
+15. CONSIDER REMOVING run_homo_ode.py helper
+    It overlaps with main.py's run_homo_ode() function and with run_sweep.py.
+    Redundant entry point.
+
+16. DOCUMENT THE MLP WORKFLOW
+    The ML pipeline is split across run_mlp.py (training), AdaptiveMLP_v1.py
+    (model + data generation), main_mlp.py (inference), and
+    Homo_ODE_version4_MLP.py (integration). A brief note in CLAUDE.md or a
+    separate doc explaining the end-to-end workflow would help.

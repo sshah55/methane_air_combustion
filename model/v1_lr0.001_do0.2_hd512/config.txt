@@ -1,0 +1,4 @@
+lr: 0.001
+dropout: 0.2
+hidden_dim: 512
+final_val_loss: 0.315858

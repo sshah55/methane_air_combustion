@@ -246,10 +246,6 @@ class Homo_Reactor:
             
             if flag:    # start the new batch
                 switch_off, adaptive, adaptive_mu, scs, scs_npr, adaptive_t_end = self.find_adaptive_species(self.states[-2], self.states[-1], step_batch=step_batch, matrix_threshold=self.matrix_threshold)
-                print(switch_off)
-                yn = input("continue")
-                if yn != "y":
-                    raise SystemExit("Stopping here")
                 self.reaction_progress(t_end=np.min([adaptive_t_end, t_end-dt*2]),t_start=t_start_batch, switch_off_species=switch_off)
             else: # the previous evaluation of the switch off species will be modified
                 self.reaction_progress(t_end=np.min([adaptive_t_end, t_end-dt*2]),t_start=t_start_batch, switch_off_species=switch_off)

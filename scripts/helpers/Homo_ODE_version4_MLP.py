@@ -4,6 +4,7 @@ import scipy.integrate
 import pandas as pd
 import csv
 import torch
+import time
 
 class Homo_Reactor:
     """ The class contains the following functions:
@@ -269,7 +270,105 @@ class Homo_Reactor:
         if self.states.t[-1] < t_end:
             self.reaction_progress(t_end=t_end, t_start=self.states.t[-1])
 
+    
+    def adaptive_reaction_progress_ss(self, t_end, t_start=0.0, step_batch=1000, full_progress_steps=2, track_switch_off=False, window=100):
+        ss = False
+        dt = self.dt
+        ignited = False
+        t0 = time.perf_counter()
+        
+        if track_switch_off:
+            self.track_switch_off = {}
+            batch_count = 0
+            
+        ## advance the reaction by two steps
+        
+        self.reaction_progress(t_end=t_start+dt*2, t_start=t_start)
+        T_start = self.states.T[-1]
+    
+        ## initialise parameters for the while loop
+        flag = True
+        # scs = []
+        # scs_npr = []
+        # adaptive = []
+        # adaptive_mu = []
+        # switch_off = []
+        ch4_idx = self.gas.species_index('CH4')
+        
+        ## while loop to perform batches of adaptive reaction progress
+        while self.states.t[-1] < t_end-2*dt:
+            t_start_batch = self.states.t[-1]  # the start time of the batch
 
+
+            if self.states.T[-1] > T_start + 100 and not ignited:  # check if the reaction is ignited, if not, keep the flag True to find switch off species. Once ignited, set flag to False to keep the same switch off species for the rest of the reaction.
+                ignited = True
+            
+            if ignited:
+                dT_dt = abs(self.states.T[-1] - self.states.T[-window]) / (window * dt)
+                dCH4 = abs(self.states.X[-1, ch4_idx] - self.states.X[-window, ch4_idx])
+                if dT_dt < 1e4 and dCH4 < 1e-6:
+                    ss = True
+
+                    break
+            
+            if flag:    # start the new batch
+                switch_off, adaptive, adaptive_mu, scs, scs_npr, adaptive_t_end = self.find_adaptive_species(self.states[-2], self.states[-1], step_batch=step_batch, matrix_threshold=self.matrix_threshold)
+                self.reaction_progress(t_end=np.min([adaptive_t_end, t_end-dt*2]),t_start=t_start_batch, switch_off_species=switch_off)
+            else: # the previous evaluation of the switch off species will be modified
+                self.reaction_progress(t_end=np.min([adaptive_t_end, t_end-dt*2]),t_start=t_start_batch, switch_off_species=switch_off)
+            
+            ## advance the reaction by 'full_progress_steps' steps, evaluate the switch off species. See if it needs to go back and re-evaluate or go to the next batch
+            self.reaction_progress(t_end=self.states.t[-1]+dt*full_progress_steps, t_start=self.states.t[-1])  
+            scs_npr_current = self.states[-1].net_production_rates[scs]
+            with np.errstate(divide='ignore', invalid='ignore'):    # avoid division by zero
+                adaptive_mu_current = np.divide(self.states[-1].net_production_rates[adaptive], self.states[-1].concentrations[adaptive])
+                adaptive_mu_current = np.nan_to_num(adaptive_mu_current, nan=0.0)
+
+            mask_scs = np.abs(scs_npr_current) > self.relax_idx*np.abs(scs_npr)
+            scs_remove = np.where(mask_scs)[0]
+            mask_adaptive = np.abs(adaptive_mu_current) > self.relax_idx*np.abs(adaptive_mu)
+            adaptive_remove = np.where(mask_adaptive)[0]
+            
+            if len(scs_remove) > 0 or len(adaptive_remove) > 0:
+                flag = False
+                scs = np.delete(scs, scs_remove)
+                scs_npr = np.delete(scs_npr, scs_remove)
+                adaptive = np.delete(adaptive, adaptive_remove)
+                adaptive_mu = np.delete(adaptive_mu, adaptive_remove)
+                switch_off = np.delete(np.delete(switch_off, scs_remove), adaptive_remove)
+            else:
+                flag = True
+                if track_switch_off:
+                    batch_count += 1
+                    switch_off_names = self.idx_to_species(self.states, switch_off)
+
+                    self.track_switch_off[f"batch{batch_count}"] = {
+                        't_start': t_start_batch,
+                        't_end': self.states.t[-1],
+                        'switch_off_species': switch_off_names,
+                    }
+                scs = []
+                scs_npr = []
+                adaptive = []
+                adaptive_mu = []
+                switch_off = []
+
+            if self.states.t[-1] > t_end*0.8:
+                if not ignited:
+                    t_end = t_end*1.5
+                    print(self.states.T[-1] - T_start)
+                    print("extended t_end to ", t_end)
+                    print("Wall time so far: ", time.perf_counter() - t0)
+            if t_end > 0.5:
+                print("Warning: t_end is very large, the simulation may take a long time to finish.")
+                break
+        
+        # after the while loop, if self.states.t[-1]  t_end, advance the reaction to t_end
+        if ss:
+            print(f"Steady state reached at t={self.states.t[-1]:.4e}s, T={self.states.T[-1]:.1f}K, CH4={self.states.X[-1, ch4_idx]:.3e}")
+        # elif self.states.t[-1] < t_end:
+            # self.reaction_progress(t_end=t_end, t_start=self.states.t[-1])
+    
     @staticmethod
     def idx_to_species(states, idx):
         """Convert species indices to species names."""

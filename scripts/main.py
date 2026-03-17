@@ -1,192 +1,252 @@
-import cantera as ct
+"""
+Unified parameter sweep across three solver modes.
+
+Usage:
+    python scripts/run_sweep.py --mode v6_nonadaptive
+    python scripts/run_sweep.py --mode v4_adaptive
+    python scripts/run_sweep.py --mode ct_native
+    python scripts/run_sweep.py --mode all
+"""
+
+import argparse
 import sys
-sys.path.append('C:\\Users\\samayhs\\Documents\\CanteraResearch\\methane_air_combustion\\scripts\\helpers')
-from Homo_ODE_version4 import Homo_Reactor
-from plot_concentration_from_csv import plot_concentration_from_csv
+import time
 import os
 from pathlib import Path
-import matplotlib.pyplot as plt
-import pandas as pd
+import winsound
+
+import cantera as ct
 import numpy as np
+import pandas as pd
+from multiprocessing import Pool
+import itertools
+from colorama import Fore, Style, init
+init()
+# ---------------------------------------------------------------------------
+# Ensure helpers are importable
+# ---------------------------------------------------------------------------
+sys.path.append(os.path.join(os.path.dirname(__file__), 'helpers'))
 
-def run_homo_ode():
+from Homo_ODE_version6 import Homo_Reactor as Homo_Reactor_v6
+from Homo_ODE_version4 import Homo_Reactor as Homo_Reactor_v4
+from Homo_ODE_version4_MLP import Homo_Reactor as Homo_Reactor_ss
+from postprocess import *
 
-    dir_path = 'results/homo_ode'
-    Path(f'{dir_path}').mkdir(exist_ok=True)
-    Path(f'{dir_path}/plots').mkdir(exist_ok=True)
-    Path(f'{dir_path}/csv').mkdir(exist_ok=True)
+# ---------------------------------------------------------------------------
+# Sweep conditions (mirrors main.py defaults)
+# ---------------------------------------------------------------------------
+SCHEME = "./mechanisms/FFCM2.yaml"
+T_LIST = [1600, 1700, 1800]           # K
+P_LIST = np.array([1, 10, 20])        # atm (converted to Pa below)
+PHI_LIST = [0.7, 1.0, 1.3]
+T_END = 14e-4                          # s
+DT = 1e-8                             # s
+REACTOR_TYPE = 'const_P'
+COLORS = [
+    Fore.RED, Fore.GREEN, Fore.YELLOW, Fore.BLUE, 
+    Fore.MAGENTA, Fore.CYAN, Fore.WHITE, Fore.LIGHTRED_EX,
+    Fore.LIGHTGREEN_EX, Fore.LIGHTYELLOW_EX, Fore.LIGHTBLUE_EX,
+    Fore.LIGHTMAGENTA_EX, Fore.LIGHTCYAN_EX
+]
+# ---------------------------------------------------------------------------
+# Runner functions
+# ---------------------------------------------------------------------------
 
+def v6_nonadaptive(gas, T, P_pa, phi, t_end, dt, out_dir):
+    """Full-chemistry solve_ivp BDF solver (version 6)."""
+    gas.TPX = T, P_pa, f"CH4:{phi:.3f}, O2:2.000, N2:7.520"
+    reactor = Homo_Reactor_v6(gas, REACTOR_TYPE,
+                              epsilon=0.01, concentration_threshold=1e-11,
+                              dt=dt, matrix_threshold=0.1, relax_idx=5)
+    t0 = time.perf_counter()
+    states = reactor.reaction_progress(t_end=t_end)
+    wall = time.perf_counter() - t0
 
-    scheme = "./mechanisms/FFCM2.yaml"
-    gas = ct.Solution(scheme)
-    T_list = [1600, 1700, 1800]
-    P_list = np.array([1, 10,20]) * ct.one_atm
-    phi_list = [0.7, 1, 1.3]
-    
-    reactor_type = 'const_P'
-    t_end = 7e-4
-    dt = 1e-8
+    csv_path = out_dir / "data.csv"
+    reactor.to_csv(str(csv_path))
 
-    for T in T_list:
-        for P in P_list:
-            for phi in phi_list:
-                X = f"CH4: {phi: .3f}, O2:{2: .3f}, N2:{2*3.76: .3f}"
-                gas.TPX = T, P, X  # FFCM II
-
-                # create object
-                yn = "n"
-                
-                if not Path(f'{dir_path}/csv/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.csv').exists():
-                    reactor = Homo_Reactor(gas, reactor_type, epsilon=0.01, concentration_threshold=1e-11, matrix_threshold=0.1, relax_idx=5)
-                    reactor.reaction_progress(t_end=t_end)
-                    reactor.to_csv(f'{dir_path}/csv/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.csv')
-                    
-                else:
-                    # yn = input("Rerun sim? [y/n]")
-                    if yn.lower() == 'y':
-                        reactor.reaction_progress(t_end=t_end)
-                        reactor.to_csv(f'{dir_path}/csv/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.csv')
-                
-                # plotting
-                df = pd.read_csv(f'{dir_path}/csv/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.csv')
-
-                plt.clf()
-                plt.suptitle(f'FFCM2 Mechanism: {T}K, {P:.0f}atm, φ={phi}', y=0.995)
-                plt.subplot(2, 1, 1)
-                plt.plot(df['t [s]'], df['CH4 [kmol/m^3]'], label='CH4')
-                plt.plot(df['t [s]'], df['O2 [kmol/m^3]'], label='O2')
-                plt.plot(df['t [s]'], df['H2O [kmol/m^3]'], label='H2O')
-                plt.plot(df['t [s]'], df['CO2 [kmol/m^3]'], label='CO2')
-                plt.xlabel('Time (ms)')
-                plt.ylabel('Concentration (kmol/m^3)')
-
-                plt.subplot(2, 1, 2)
-                plt.plot(df['t [s]'], df['H2 [kmol/m^3]'], label='H2')
-                plt.plot(df['t [s]'], df['H [kmol/m^3]'], label='H')
-                plt.plot(df['t [s]'], df['OH [kmol/m^3]'], label='OH')
-                plt.plot(df['t [s]'], df['CO [kmol/m^3]'], label='CO')
-                plt.xlabel('Time (ms)')
-                plt.ylabel('Concentration (kmol/m^3)')
-                # plt.title('Fuel and Oxidizer Consumption')
-                plt.legend()
-                plt.tight_layout()
-                plt.savefig(f'{dir_path}/plots/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.png')
-                # plt.show()
-
-def to_csv(gas, states, filename):
-
-    data = {
-        't': states.t,
-        'T': states.T,
-        'P': states.P,
-        'rho_kg_m3': states.density,
-        'mole_density_kmol_m3': states.density_mole
-    }
-    for species_name in gas.species_names:
-        species_index = gas.species_index(species_name)
-        # Mole concentration = mole fraction × total mole density
-        data[f'{species_name}'] = states.X[:, species_index] * states.density_mole
-
-    df = pd.DataFrame(data)
-    df.to_csv(filename, index=False)
+    n_steps = len(states.t) - 1
+    final_T = states.T[-1]
+    ch4_idx = gas.species_index('CH4')
+    final_CH4 = states.X[-1, ch4_idx]
+    return wall, n_steps, final_T, final_CH4
 
 
-def cantera_sim(gas, T, P, phi, t_end, dt_max=1e-8):
+def v4_adaptive(gas, T, P_pa, phi, t_end, dt, out_dir):
+    """Adaptive-chemistry VODE solver (version 4)."""
+    gas.TPX = T, P_pa, f"CH4:{phi:.3f}, O2:2.000, N2:7.520"
+    reactor = Homo_Reactor_v4(gas, REACTOR_TYPE,
+                              epsilon=0.01, concentration_threshold=1e-11,
+                              dt=dt, matrix_threshold=0.1, relax_idx=5)
+    t0 = time.perf_counter()
+    reactor.adaptive_reaction_progress(t_end=t_end, step_batch=1000,
+                                       full_progress_steps=2,
+                                       track_switch_off=True)
+    wall = time.perf_counter() - t0
 
-    gas.TP = T, P
-    gas.set_equivalence_ratio(phi, 'CH4', 'O2:1, N2:3.76') # 1
+    csv_path = out_dir / "data.csv"
+    reactor.to_csv(str(csv_path))
+    reactor.track_switch_off_to_csv(str(out_dir / "switch_off.csv"))
+    reactor.track_switch_on_to_csv(str(out_dir / "switch_on.csv"))
+
+    n_steps = len(reactor.states.t) - 1
+    final_T = reactor.states.T[-1]
+    ch4_idx = gas.species_index('CH4')
+    final_CH4 = reactor.states.X[-1, ch4_idx]
+    return wall, n_steps, final_T, final_CH4
+
+
+def ct_native(gas, T, P_pa, phi, t_end, dt, out_dir):
+    """Cantera IdealGasConstPressureReactor baseline."""
+    gas.TP = T, P_pa
+    gas.set_equivalence_ratio(phi, 'CH4', 'O2:1, N2:3.76')
+
     r = ct.IdealGasConstPressureReactor(gas, clone=False)
-
     sim = ct.ReactorNet([r])
-    sim.verbose = True
-
-    # limit advance when temperature difference is exceeded
-    delta_T_max = 20.
+    delta_T_max = 20.0
     r.set_advance_limit('temperature', delta_T_max)
 
     states = ct.SolutionArray(gas, extra=['t'])
 
-
-    print('{:10s} {:10s} {:10s} {:14s}'.format(
-        't [s]', 'T [K]', 'P [Pa]', 'u [J/kg]'))
+    t0 = time.perf_counter()
     while sim.time < t_end:
-        sim.advance(sim.time + dt_max)
-        states.append(r.phase.state, t=sim.time*1e3)
-        print('{:10.3e} {:10.3f} {:10.3f} {:14.6f}'.format(
-            sim.time, r.T, r.phase.P, r.phase.u))
-    return states
+        sim.advance(sim.time + dt)
+        states.append(r.phase.state, t=sim.time)
+    wall = time.perf_counter() - t0
 
-def run_cantera_sim():
+    # Build CSV in the same format as the ODE solvers
+    csv_path = out_dir / "data.csv"
+    concentrations = np.array(states.concentrations)
+    species_cols = [f"{s} [kmol/m^3]" for s in gas.species_names]
+    t_arr = np.array(states.t).reshape(-1, 1)
+    P_arr = np.array(states.P).reshape(-1, 1)
+    T_arr = np.array(states.T).reshape(-1, 1)
+    rho_arr = np.array(states.density).reshape(-1, 1)
+    data = np.hstack((t_arr, P_arr, T_arr, rho_arr, concentrations))
+    cols = ['t [s]', 'P [Pa]', 'T [K]', 'rho [kg/m^3]'] + species_cols
+    df = pd.DataFrame(data, columns=cols)
+    df.to_csv(str(csv_path), index=False)
 
-    dir_path = 'results/ct'
-    Path(f'{dir_path}/plots').mkdir(exist_ok=True)
-    Path(f'{dir_path}/csv').mkdir(exist_ok=True)
+    n_steps = len(states.t)
+    final_T = states.T[-1]
+    ch4_idx = gas.species_index('CH4')
+    final_CH4 = states.X[-1, ch4_idx]
+    return wall, n_steps, final_T, final_CH4
 
-    scheme = "./mechanisms/FFCM2.yaml"
-    gas = ct.Solution(scheme)
-    T_list = [1600, 2700, 1800]
-    P_list = np.array([1, 10,20]) * ct.one_atm
-    phi_list = [0.7, 1, 1.3]
-    t_end = 7e-4
-    dt = 1e-8
+
+def v4_adaptive_ss(gas, T, P_pa, phi, t_end, dt, out_dir):
+    """Adaptive-chemistry VODE solver (version 4)."""
+    gas.TPX = T, P_pa, f"CH4:{phi:.3f}, O2:2.000, N2:7.520"
+    reactor = Homo_Reactor_ss(gas, REACTOR_TYPE,
+                              epsilon=0.01, concentration_threshold=1e-11,
+                              dt=dt, matrix_threshold=0.1, relax_idx=5)
+    t0 = time.perf_counter()
+    reactor.adaptive_reaction_progress_ss(t_end=t_end, step_batch=1000,
+                                       full_progress_steps=2,
+                                       track_switch_off=True)
+    wall = time.perf_counter() - t0
+
+    csv_path = out_dir / "data.csv"
+    reactor.to_csv(str(csv_path))
+    reactor.track_switch_off_to_csv(str(out_dir / "switch_off.csv"))
+    reactor.track_switch_on_to_csv(str(out_dir / "switch_on.csv"))
+
+    n_steps = len(reactor.states.t) - 1
+    final_T = reactor.states.T[-1]
+    ch4_idx = gas.species_index('CH4')
+    final_CH4 = reactor.states.X[-1, ch4_idx]
+    return wall, n_steps, final_T, final_CH4
+
+
+
+# ---------------------------------------------------------------------------
+# Sweep driver
+# ---------------------------------------------------------------------------
+RUNNERS = {
+    'v6_nonadaptive': v6_nonadaptive,
+    'v4_adaptive':    v4_adaptive,
+    'ct_native':      ct_native,
+    'v4_adaptive_ss': v4_adaptive_ss
+}
+
+
+
+
+def run_sweep():
+    T_list = [1200, 1400, 1600, 1800, 1900, 2000, 2100, 2200]
+    P_list = [1,10,20]
+    phi_list = [0.5, 0.7, 1.0, 1.3, 1.5]
 
     for T in T_list:
         for P in P_list:
+            P_pa = P * ct.one_atm
             for phi in phi_list:
-                yn = 'n'
-                if not Path(f'{dir_path}/csv/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.csv').exists():
-                    states = cantera_sim(gas, T, P, phi, t_end, dt_max=dt)
-                    to_csv(gas, states, f'{dir_path}/csv/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.csv')
-                    
-                else:
-                    yn = input("Rerun sim? [y/n]")
-                    if yn.lower() == 'y':
-                        states = cantera_sim(gas, T, P, phi, t_end, dt_max=dt)
-                        to_csv(gas, states, f'{dir_path}/csv/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.csv')
+                gas = ct.Solution("./mechanisms/FFCM2.yaml")
+                print(f"Running T={T}K, P={P_pa:.0f}Pa, φ={phi}")
+                out_dir = Path(f"results/training data/adaptive_v4/T{T}_P{P_pa:.0f}Pa_phi{phi}")
+                out_dir.mkdir(parents=True, exist_ok=True)
+                wall, n_steps, final_T, final_CH4 = v4_adaptive(
+                    gas, T, P_pa, phi, T_END, DT, out_dir
+                )
+                print(f"  Wall time: {wall:.2f}s, Steps: {n_steps}, Final T: {final_T:.1f}K, Final CH4: {final_CH4:.3e}")
+
+def run_ss_parallel(T, P, phi, worker_id):
+    color = COLORS[worker_id % len(COLORS)]
+    gas = ct.Solution("./mechanisms/FFCM2.yaml")
+    print(f"{color}Running T={T}K, P={P*ct.one_atm:.0f}Pa, φ={phi}{Style.RESET_ALL}")
+    out_dir = Path(f"results/training data/adaptive_v4_ss/T{T}_P{P*ct.one_atm:.0f}Pa_phi{phi}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    wall, n_steps, final_T, final_CH4 = v4_adaptive_ss(
+        gas, T, P*ct.one_atm, phi, T_END, DT, out_dir
+    )
+    print(f"{color}  Done T={T}K, P={P}atm, φ={phi} — Wall: {wall:.2f}s, Final T: {final_T:.1f}K{Style.RESET_ALL}")
+
+
+def run_ss_sweep_parallel():
+    T_list = [1200, 1400, 1600, 1800, 1900, 2000, 2100, 2200]
+    P_list = [1,10,20]
+    phi_list = [0.5, 0.7, 1.0, 1.3, 1.5]
+
+    conditions = [(T, P, phi, i) for i, (T, P, phi) in 
+                  enumerate(itertools.product(T_list, P_list, phi_list))]
+    with Pool(processes=12) as pool:
+        pool.starmap(run_ss_parallel, conditions)
+
+
+
+def run_v4_adaptive_ss():
+    T = 1400
+    P = 1
+    phi = 1.0
+    gas = ct.Solution("./mechanisms/FFCM2.yaml")
+    out_dir = Path(f"results/training data/adaptive_v4_ss/T{T}_P{P*ct.one_atm:.0f}Pa_phi{phi}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    wall, n_steps, final_T, final_CH4 = v4_adaptive_ss(
+        gas, T, P*ct.one_atm, phi, T_END, DT, out_dir
+    )
+    print(f"  Wall time: {wall:.2f}s, Steps: {n_steps}, Final T: {final_T:.1f}K, Final CH4: {final_CH4:.3e}")
+    winsound.Beep(1000, 1000)
+    # ss_plot(T, P, phi)
+
+def run_v4_adaptive():
+    T = 1400
+    P = 1
+    phi = 1.0
+    gas = ct.Solution("./mechanisms/FFCM2.yaml")
+    out_dir = Path(f"results/training data/adaptive_v4/T{T}_P{P*ct.one_atm:.0f}Pa_phi{phi}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    wall, n_steps, final_T, final_CH4 = v4_adaptive(
+        gas, T, P*ct.one_atm, phi, T_END, DT, out_dir
+    )
+    print(f"  Wall time: {wall:.2f}s, Steps: {n_steps}, Final T: {final_T:.1f}K, Final CH4: {final_CH4:.3e}")
+    winsound.Beep(1000, 1000)
+    adaptive_plot(T, P, phi)
                 
-                # plotting
-                
 
-                if yn.lower() == 'y':
-                    pass
-                else:
-                    df = pd.read_csv(f'{dir_path}/csv/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.csv')
-                    plt.clf()
-                    plt.suptitle(f'FFCM2 Mechanism: {T}K, {P:.0f}atm, φ={phi}', y=0.995)
-                    plt.subplot(2, 1, 1)
-                    plt.plot(df['t'], df['CH4'], label='CH4')
-                    plt.plot(df['t'], df['O2'], label='O2')
-                    plt.plot(df['t'], df['H2O'], label='H2O')
-                    plt.plot(df['t'], df['CO2'], label='CO2')
-                    plt.xlabel('Time (ms)')
-                    plt.ylabel('Concentration (kmol/m^3)')
-                    plt.legend()
-
-                    plt.subplot(2, 1, 2)
-                    plt.plot(df['t'], df['H2'], label='H2')
-                    plt.plot(df['t'], df['H'], label='H')
-                    plt.plot(df['t'], df['OH'], label='OH')
-                    plt.plot(df['t'], df['CO'], label='CO')
-                    plt.xlabel('Time (ms)')
-                    plt.ylabel('Concentration (kmol/m^3)')
-                    # plt.title('Fuel and Oxidizer Consumption')
-                    plt.legend()
-                    plt.tight_layout()
-                    plt.savefig(f'{dir_path}/plots/FFCM2_mechanism_{T}K_{P:.0f}atm_{phi}.png')
-                    # plt.show()
-
-
-
-
-
-
-def main():
-    
-    # run_cantera_sim()
-    run_homo_ode()
-
-
-
-if __name__ == "__main__":
-    print(os.getcwd())  # Shows where you're actually running from
-    main()
+if __name__ == '__main__':
+    try:
+        run_ss_sweep_parallel()
+        winsound.Beep(1000, 1000)
+    except Exception as e:
+        winsound.Beep(1000, 1000)    
+        raise e

@@ -6,7 +6,7 @@ def plot_concentration_from_csv(filepath, species_list, time_label='time', conce
     df = pd.read_csv(filepath)
     
     # Plot the concentration of each species over time
-    plt.figure(figsize=(10, 6))
+    plt.figure(2, 1, figsize=(10, 6))
     for species in species_list:
         if species in df.columns:
             plt.plot(df[time_label], df[f"{species} {concentration_suffix}"], label=species)
